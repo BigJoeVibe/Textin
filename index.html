@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Textin</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23e8ff47'/%3E%3CclipPath id='c'%3E%3Ccircle cx='16' cy='16' r='16'/%3E%3C/clipPath%3E%3Ctext x='16' y='46' text-anchor='middle' font-family='Georgia,serif' font-weight='700' font-size='52' fill='%230d0d0f' clip-path='url(%23c)'%3Ei%3C/text%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #141417;
+    --surface2: #1c1c21;
+    --surface3: #24242b;
+    --border: #2a2a33;
+    --border2: #35353f;
+    --accent: #e8ff47;
+    --accent2: #b8ff00;
+    --text: #f0f0f5;
+    --text2: #9090a0;
+    --text3: #606070;
+    --danger: #ff4747;
+    --radius: 10px;
+    --radius-pill: 999px;
+    --radius-sm: 6px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 999; opacity: 0.4;
+  }
+
+  /* TOP BAR */
+  .top-bar {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(13,13,15,0.95);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  header {
+    padding: 16px 28px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+  .logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; grid-column: 2; text-align: center; }
+  .logo span { color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 14px; justify-content: flex-end; grid-column: 3; }
+  .header-badge { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text3); letter-spacing: 2px; text-transform: uppercase; }
+
+  .history-toggle {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 14px; border-radius: var(--radius-pill);
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text2); font-family: 'Syne', sans-serif;
+    font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; user-select: none;
+  }
+  .history-toggle:hover { background: var(--surface3); color: var(--text); }
+  .history-toggle.has-items { border-color: rgba(232,255,71,0.3); color: var(--accent); background: rgba(232,255,71,0.07); }
+
+  .nav-strip {
+    display: flex; justify-content: center;
+    gap: 6px; padding: 0 28px 12px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .nav-strip::-webkit-scrollbar { display: none; }
+
+  .nav-chip {
+    flex-shrink: 0; padding: 7px 16px;
+    border-radius: var(--radius-pill); border: 1px solid var(--border);
+    font-size: 13px; font-weight: 500; color: var(--text2);
+    cursor: pointer; transition: all 0.15s; white-space: nowrap; user-select: none;
+  }
+  .nav-chip:hover { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+  .nav-chip.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; }
+
+  /* HISTORY DRAWER */
+  .history-drawer {
+    display: none; position: fixed;
+    top: 0; right: 0; width: 300px; height: 100vh;
+    background: rgba(13,13,15,0.98); backdrop-filter: blur(16px);
+    border-left: 1px solid var(--border); z-index: 200;
+    flex-direction: column; box-shadow: -8px 0 32px rgba(0,0,0,0.5);
+  }
+  .history-drawer.open { display: flex; }
+  .drawer-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 199; }
+  .drawer-overlay.open { display: block; }
+
+  .drawer-header {
+    padding: 18px 20px 14px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+  }
+  .drawer-title { font-size: 14px; font-weight: 700; }
+  .drawer-actions { display: flex; gap: 10px; align-items: center; }
+  .drawer-close { font-size: 18px; color: var(--text3); cursor: pointer; background: none; border: none; transition: color 0.15s; padding: 2px 6px; }
+  .drawer-close:hover { color: var(--text); }
+  .history-clear-btn { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text3); cursor: pointer; background: none; border: none; transition: color 0.15s; }
+  .history-clear-btn:hover { color: var(--danger); }
+
+  .history-list { flex: 1; overflow-y: auto; padding: 6px 0; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  .history-item { padding: 10px 20px; cursor: pointer; transition: background 0.15s; border-bottom: 1px solid var(--border); }
+  .history-item:hover { background: var(--surface2); }
+  .history-op { font-size: 11px; font-weight: 600; color: var(--accent); font-family: 'DM Mono', monospace; margin-bottom: 2px; }
+  .history-preview { font-size: 12px; color: var(--text2); font-family: 'DM Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history-time { font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .history-empty { padding: 40px 20px; text-align: center; font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text3); line-height: 2; }
+
+  /* MAIN */
+  main {
+    max-width: 940px; margin: 0 auto;
+    padding: 28px 28px 60px;
+    display: flex; flex-direction: column; gap: 22px;
+  }
+  @media (max-width: 600px) { main { padding: 16px 14px 40px; gap: 16px; } }
+
+  .tool-panel { display: none; flex-direction: column; gap: 18px; }
+  .tool-panel.active { display: flex; }
+
+  .section-label {
+    font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600;
+    color: #b8b8cc; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .step-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 1.5px solid #5a5a70; font-size: 12px; font-weight: 700;
+    color: #b8b8cc; flex-shrink: 0; font-family: 'DM Mono', monospace;
+  }
+
+  /* TEXTAREA */
+  #sharedInput {
+    width: 100%; min-height: 90px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 14px; line-height: 1.7;
+    padding: 16px; resize: vertical; transition: border-color 0.2s; outline: none;
+  }
+  @media (min-width: 601px) {
+    #sharedInput { min-height: 153px; }
+  }
+  #sharedInput:focus { border-color: var(--border2); }
+  #sharedInput::placeholder { color: var(--text3); }
+
+  .input-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+  /* STATS */
+  .stats-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  @media (max-width: 500px) { .stats-strip { grid-template-columns: repeat(3, 1fr); } }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
+  .stat-value { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1; }
+  .stat-label { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--text3); margin-top: 3px; }
+
+  /* CASE BUTTONS */
+  .case-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  .case-btn {
+    padding: 11px 20px; border-radius: var(--radius-pill);
+    border: 2px solid rgba(255,255,255,0.25);
+    background: var(--surface2); color: #fff;
+    font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
+    user-select: none;
+  }
+  .case-btn:hover { background: var(--surface3); border-color: rgba(255,255,255,0.55); }
+  .case-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+  /* BUTTONS */
+  .btn {
+    padding: 8px 18px; border-radius: var(--radius-pill);
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); font-family: 'Syne', sans-serif;
+    font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s;
+    user-select: none; white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface3); border-color: var(--border2); }
+  .btn.accent { background: rgba(232,255,71,0.1); border-color: rgba(232,255,71,0.3); color: var(--accent); }
+  .btn.accent:hover { background: rgba(232,255,71,0.18); }
+  .btn.primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; font-size: 13px; padding: 10px 22px; }
+  .btn.primary:hover { background: var(--accent2); border-color: var(--accent2); }
+  .btn.ghost { background: transparent; border-color: var(--border); color: var(--text2); }
+  .btn.ghost:hover { background: var(--surface2); color: var(--text); }
+  .btn.restore { background: transparent; border-color: rgba(232,255,71,0.4); color: var(--accent); }
+  .btn.restore:hover { background: rgba(232,255,71,0.08); }
+
+  .output-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+  /* PLAIN TEXT */
+  #plainPasteArea {
+    width: 100%; min-height: 140px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 14px; line-height: 1.7;
+    padding: 16px; outline: none; transition: border-color 0.2s; overflow-y: auto;
+  }
+  #plainPasteArea:focus { border-color: var(--border2); }
+  #plainPasteArea:empty::before { content: 'Sem vlož formátovaný text (Ctrl+V) — z Wordu, webu, e-mailu…'; color: var(--text3); font-style: italic; pointer-events: none; }
+
+  .output-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    font-family: 'DM Mono', monospace; font-size: 14px; line-height: 1.7;
+    color: var(--text); min-height: 80px; white-space: pre-wrap; word-break: break-word;
+  }
+  .output-box.empty { color: var(--text3); font-style: italic; }
+
+  .tool-title { font-size: 17px; font-weight: 700; }
+  .tool-desc { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .tool-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  /* LOREM */
+  .control-group { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 6px 14px; }
+  .control-group label { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); }
+  .control-group input[type="number"] { background: none; border: none; color: var(--text); font-family: 'DM Mono', monospace; font-size: 14px; width: 46px; outline: none; text-align: center; }
+  .control-group select { background: none; border: none; color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; outline: none; cursor: pointer; }
+  .control-group select option { background: var(--surface2); }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--accent); color: #000; padding: 9px 20px; border-radius: var(--radius-pill); font-size: 13px; font-weight: 600; z-index: 1000; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1); pointer-events: none; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <header>
+    <div class="logo">text<span>in</span></div>
+    <div class="header-right">
+      <div class="header-badge">v1.6</div>
+      <button class="history-toggle" id="historyToggle" onclick="toggleDrawer()">📋 Historie</button>
+    </div>
+  </header>
+  <nav class="nav-strip" id="navStrip"></nav>
+</div>
+
+<div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer()"></div>
+<div class="history-drawer" id="historyDrawer">
+  <div class="drawer-header">
+    <div class="drawer-title">Historie</div>
+    <div class="drawer-actions">
+      <button class="history-clear-btn" onclick="clearHistory()">vymazat vše</button>
+      <button class="drawer-close" onclick="toggleDrawer()">×</button>
+    </div>
+  </div>
+  <div class="history-list" id="historyList">
+    <div class="history-empty">Zatím žádná historie.<br>Výsledky se zobrazí zde.</div>
+  </div>
+</div>
+
+<main>
+
+  <!-- EDITOR -->
+  <div class="tool-panel active" id="panel-editor">
+
+    <div>
+      <div class="section-label"><span class="step-num">1</span> Vlož text</div>
+      <textarea id="sharedInput" placeholder="Sem vlož svůj text. Kliknutím na funkci níže se text změní přímo zde." oninput="onInputChange()"></textarea>
+      <div class="input-actions">
+        <button class="btn ghost" onclick="pasteToShared()">↓ Vložit ze schránky</button>
+        <button class="btn ghost" onclick="clearShared()">× Vymazat</button>
+        <button class="btn restore" id="restoreBtn" onclick="restoreOriginal()" style="display:none">↺ Obnovit původní</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label"><span class="step-num">2</span> Zvol funkci — text se změní přímo v poli výše</div>
+      <div class="case-buttons">
+        <button class="case-btn" data-case="uppercase"    onclick="applyCase('uppercase')">VELKÁ PÍSMENA</button>
+        <button class="case-btn" data-case="lowercase"    onclick="applyCase('lowercase')">malá písmena</button>
+        <button class="case-btn" data-case="titlecase"    onclick="applyCase('titlecase')">Každé Slovo Velkým</button>
+        <button class="case-btn" data-case="sentencecase" onclick="applyCase('sentencecase')">Začátek věty velkým</button>
+        <button class="case-btn" data-case="alternating"  onclick="applyCase('alternating')">aLtErNaTiNg CaSe</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label"><span class="step-num">3</span> Akce</div>
+      <div class="output-btns">
+        <button class="btn accent" onclick="copyShared()">Kopírovat</button>
+        <button class="btn" onclick="downloadShared()">Stáhnout .txt</button>
+        <button class="btn" onclick="saveEditorHistory()">Uložit do historie</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label"><span class="step-num">4</span> Statistiky textu</div>
+      <div class="stats-strip">
+        <div class="stat-card"><div class="stat-value" id="stat-chars">0</div><div class="stat-label">Znaků</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-nospace">0</div><div class="stat-label">Bez mezer</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-words">0</div><div class="stat-label">Slov</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-sentences">0</div><div class="stat-label">Vět</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-paragraphs">0</div><div class="stat-label">Odstavců</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-readtime">0s</div><div class="stat-label">Čas čtení</div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- PLAIN TEXT -->
+  <div class="tool-panel" id="panel-plaintext">
+    <div>
+      <div class="tool-title">Plain Text Converter</div>
+      <div class="tool-desc">Vlož formátovaný text z Wordu, webu nebo e-mailu — HTML a formátování se odstraní</div>
+    </div>
+    <div>
+      <div class="section-label">Oblast pro vložení formátovaného textu</div>
+      <div id="plainPasteArea" contenteditable="true"></div>
+    </div>
+    <div class="tool-actions">
+      <button class="btn primary" onclick="convertPlainText()">Převést na čistý text →</button>
+      <button class="btn ghost" onclick="clearPasteArea()">× Vymazat vstup</button>
+    </div>
+    <div>
+      <div class="section-label">Výsledek — čistý text</div>
+      <div class="output-box empty" id="output-plaintext">Výsledek se zobrazí zde...</div>
+      <div class="output-btns">
+        <button class="btn accent" onclick="copyTool('plaintext')">Kopírovat</button>
+        <button class="btn" onclick="downloadTool('plaintext','plain-text')">Stáhnout .txt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOREM -->
+  <div class="tool-panel" id="panel-lorem">
+    <div>
+      <div class="tool-title">Lorem Ipsum generátor</div>
+      <div class="tool-desc">Generuj výplňový text dle potřeby</div>
+    </div>
+    <div class="tool-actions">
+      <div class="control-group">
+        <label>Počet</label>
+        <input type="number" id="lorem-count" value="3" min="1" max="50">
+      </div>
+      <div class="control-group">
+        <label>Typ</label>
+        <select id="lorem-type">
+          <option value="paragraphs">Odstavce</option>
+          <option value="sentences">Věty</option>
+          <option value="words">Slova</option>
+        </select>
+      </div>
+      <button class="btn primary" onclick="generateLorem()">Generovat →</button>
+    </div>
+    <div class="output-box empty" id="output-lorem">Výsledek se zobrazí zde...</div>
+    <div class="output-btns">
+      <button class="btn accent" onclick="copyTool('lorem')">Kopírovat</button>
+      <button class="btn" onclick="downloadTool('lorem','lorem-ipsum')">Stáhnout .txt</button>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentTool = 'editor';
+let originalText = '';
+let activeCase = null;
+
+const toolList = [
+  { id: 'editor',    label: 'Editor textu' },
+  { id: 'plaintext', label: 'Plain Text' },
+  { id: 'lorem',     label: 'Lorem Ipsum' },
+];
+
+function buildNav() {
+  const nav = document.getElementById('navStrip');
+  toolList.forEach(t => {
+    const chip = document.createElement('div');
+    chip.className = 'nav-chip' + (t.id === currentTool ? ' active' : '');
+    chip.textContent = t.label;
+    chip.dataset.tool = t.id;
+    chip.onclick = () => switchTool(t.id);
+    nav.appendChild(chip);
+  });
+}
+
+function switchTool(id) {
+  currentTool = id;
+  document.querySelectorAll('.tool-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-chip').forEach(c => c.classList.remove('active'));
+  document.getElementById('panel-' + id)?.classList.add('active');
+  document.querySelector(`.nav-chip[data-tool="${id}"]`)?.classList.add('active');
+}
+
+function toggleDrawer() {
+  document.getElementById('historyDrawer').classList.toggle('open');
+  document.getElementById('drawerOverlay').classList.toggle('open');
+}
+
+function updateHistoryToggle() {
+  const btn = document.getElementById('historyToggle');
+  const h = getHistory();
+  btn.classList.toggle('has-items', h.length > 0);
+  btn.textContent = h.length > 0 ? `📋 Historie (${h.length})` : '📋 Historie';
+}
+
+// ── SHARED INPUT ──
+function onInputChange() {
+  // User types manually — reset original, clear active case
+  originalText = document.getElementById('sharedInput').value;
+  activeCase = null;
+  document.querySelectorAll('.case-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('restoreBtn').style.display = 'none';
+  updateStats();
+}
+
+function updateStats() {
+  const t = document.getElementById('sharedInput').value;
+  const words = t.trim() ? t.trim().split(/\s+/).length : 0;
+  const sentences = t.trim() ? (t.match(/[.!?]+/g) || []).length : 0;
+  const paragraphs = t.trim() ? t.split(/\n\s*\n/).filter(p => p.trim()).length : 0;
+  const readSec = Math.ceil(words / 200 * 60);
+  document.getElementById('stat-chars').textContent = t.length;
+  document.getElementById('stat-nospace').textContent = t.replace(/\s/g, '').length;
+  document.getElementById('stat-words').textContent = words;
+  document.getElementById('stat-sentences').textContent = sentences;
+  document.getElementById('stat-paragraphs').textContent = paragraphs;
+  document.getElementById('stat-readtime').textContent = readSec < 60 ? readSec + 's' : Math.ceil(readSec / 60) + 'min';
+}
+
+function clearShared() {
+  document.getElementById('sharedInput').value = '';
+  originalText = '';
+  activeCase = null;
+  document.querySelectorAll('.case-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('restoreBtn').style.display = 'none';
+  updateStats();
+}
+
+function restoreOriginal() {
+  document.getElementById('sharedInput').value = originalText;
+  activeCase = null;
+  document.querySelectorAll('.case-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('restoreBtn').style.display = 'none';
+  updateStats();
+  showToast('Původní text obnoven');
+}
+
+async function pasteToShared() {
+  const ta = document.getElementById('sharedInput');
+  try {
+    const text = await navigator.clipboard.readText();
+    ta.value = text;
+    originalText = text;
+    activeCase = null;
+    document.querySelectorAll('.case-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('restoreBtn').style.display = 'none';
+    updateStats();
+    showToast('Vloženo ze schránky');
+  } catch {
+    ta.focus();
+    showToast('Použij Ctrl+V pro vložení');
+  }
+}
+
+// ── CASE ──
+function toTitleCase(str) { return str.replace(/\S+/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()); }
+function toSentenceCase(str) { return str.toLowerCase().replace(/(^\s*\w|[.!?]\s+\w)/g, c => c.toUpperCase()); }
+function toAlternating(str) {
+  let i = 0;
+  return str.split('').map(c => {
+    if (/[a-zA-ZáčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/.test(c)) return i++ % 2 === 0 ? c.toLowerCase() : c.toUpperCase();
+    return c;
+  }).join('');
+}
+
+function applyCase(type) {
+  const ta = document.getElementById('sharedInput');
+  if (!ta.value.trim()) { showToast('Nejprve vlož text!'); return; }
+
+  // Save original before the very first transform
+  if (!activeCase) originalText = ta.value;
+
+  activeCase = type;
+  document.querySelectorAll('.case-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.case-btn[data-case="${type}"]`)?.classList.add('active');
+
+  // Always transform from original — no stacking between functions
+  const fn = { uppercase: s => s.toUpperCase(), lowercase: s => s.toLowerCase(), titlecase: toTitleCase, sentencecase: toSentenceCase, alternating: toAlternating };
+  ta.value = fn[type](originalText);
+
+  document.getElementById('restoreBtn').style.display = 'inline-flex';
+  updateStats();
+
+  const labels = { uppercase: 'VELKÁ PÍSMENA', lowercase: 'malá písmena', titlecase: 'Každé Slovo', sentencecase: 'Začátek věty', alternating: 'aLtErNaTiNg' };
+  saveHistory(labels[type], ta.value);
+}
+
+function copyShared() {
+  const t = document.getElementById('sharedInput').value;
+  if (!t.trim()) { showToast('Není co kopírovat'); return; }
+  navigator.clipboard.writeText(t).then(() => showToast('Zkopírováno!'));
+}
+function downloadShared() {
+  const t = document.getElementById('sharedInput').value;
+  if (!t.trim()) { showToast('Není co stáhnout'); return; }
+  downloadText(t, 'textin.txt');
+}
+function saveEditorHistory() {
+  const t = document.getElementById('sharedInput').value;
+  if (!t.trim()) { showToast('Nejprve vlož text!'); return; }
+  const words = t.trim().split(/\s+/).length;
+  saveHistory('Uloženo: ' + t.length + ' znaků, ' + words + ' slov', t);
+  showToast('Uloženo do historie');
+}
+
+// ── PLAIN TEXT ──
+function convertPlainText() {
+  const area = document.getElementById('plainPasteArea');
+  const raw = area.innerText || area.textContent || '';
+  if (!raw.trim()) { showToast('Nejprve vlož formátovaný text!'); return; }
+  const result = raw.replace(/\r\n/g,'\n').replace(/\r/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  showToolOutput('plaintext', result);
+  saveHistory('Plain Text', result);
+}
+function clearPasteArea() {
+  document.getElementById('plainPasteArea').innerHTML = '';
+  const out = document.getElementById('output-plaintext');
+  out.textContent = 'Výsledek se zobrazí zde...';
+  out.classList.add('empty');
+  delete out.dataset.result;
+}
+
+// ── LOREM ──
+const loremBase = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt in culpa qui officia deserunt mollit anim id est laborum".split(' ');
+function lw(n) { const a=[]; for(let i=0;i<n;i++) a.push(loremBase[i%loremBase.length]); return a; }
+function cap(s) { return s.charAt(0).toUpperCase()+s.slice(1); }
+function generateLorem() {
+  const count = Math.max(1, parseInt(document.getElementById('lorem-count').value)||3);
+  const type = document.getElementById('lorem-type').value;
+  let result = '';
+  if (type==='words') { result = cap(lw(count).join(' '))+'.'; }
+  else if (type==='sentences') { result = Array.from({length:count},()=>cap(lw(8+Math.floor(Math.random()*10)).join(' '))+'.').join(' '); }
+  else { result = Array.from({length:count},()=>Array.from({length:3+Math.floor(Math.random()*3)},()=>cap(lw(8+Math.floor(Math.random()*12)).join(' '))+'.').join(' ')).join('\n\n'); }
+  showToolOutput('lorem', result);
+  saveHistory('Lorem Ipsum', result);
+}
+
+// ── HELPERS ──
+function showToolOutput(id, text) { const box = document.getElementById('output-'+id); box.textContent = text; box.classList.remove('empty'); box.dataset.result = text; }
+function copyTool(id) { const box = document.getElementById('output-'+id); if (!box.dataset.result||box.classList.contains('empty')) { showToast('Není co kopírovat'); return; } navigator.clipboard.writeText(box.dataset.result).then(()=>showToast('Zkopírováno!')); }
+function downloadTool(id, filename) { const box = document.getElementById('output-'+id); if (!box.dataset.result||box.classList.contains('empty')) { showToast('Není co stáhnout'); return; } downloadText(box.dataset.result,'textin-'+filename+'.txt'); }
+function downloadText(text, filename) { const blob = new Blob([text],{type:'text/plain;charset=utf-8'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url); showToast('Staženo!'); }
+
+let toastTimer;
+function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'),2200); }
+
+// ── HISTORY ──
+const HISTORY_KEY = 'textin_history';
+function saveHistory(operation, result) {
+  let h = getHistory();
+  h.unshift({ operation, preview: result.substring(0,60).replace(/\n/g,' '), full: result, time: new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}) });
+  if (h.length>20) h=h.slice(0,20);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(h));
+  renderHistory(); updateHistoryToggle();
+}
+function getHistory() { try { return JSON.parse(localStorage.getItem(HISTORY_KEY))||[]; } catch { return []; } }
+function clearHistory() { localStorage.removeItem(HISTORY_KEY); renderHistory(); updateHistoryToggle(); showToast('Historie vymazána'); }
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  const h = getHistory();
+  if (!h.length) { list.innerHTML='<div class="history-empty">Zatím žádná historie.<br>Výsledky se zobrazí zde.</div>'; return; }
+  list.innerHTML = h.map((item,i)=>`
+    <div class="history-item" onclick="restoreFromHistory(${i})">
+      <div class="history-op">${item.operation}</div>
+      <div class="history-preview">${item.preview}${item.preview.length>=60?'…':''}</div>
+      <div class="history-time">${item.time}</div>
+    </div>
+  `).join('');
+}
+function restoreFromHistory(i) {
+  const item = getHistory()[i];
+  if (!item) return;
+  toggleDrawer();
+  switchTool('editor');
+  const ta = document.getElementById('sharedInput');
+  ta.value = item.full;
+  originalText = item.full;
+  activeCase = null;
+  document.querySelectorAll('.case-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('restoreBtn').style.display = 'none';
+  updateStats();
+  showToast('Obnoveno z historie');
+}
+
+buildNav();
+renderHistory();
+updateHistoryToggle();
+</script>
+</body>
+</html>
